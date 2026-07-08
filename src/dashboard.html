@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rate Limiter Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: 'Courier New', monospace;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      border-bottom: 1px solid #21262d;
+      padding-bottom: 16px;
+    }
+    h1 { color: #58a6ff; font-size: 1.4rem; }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d2818;
+      border: 1px solid #238636;
+      color: #3fb950;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: #3fb950;
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    #last-updated { color: #8b949e; font-size: 0.75rem; margin-top: 8px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    thead th {
+      background: #161b22;
+      color: #8b949e;
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid #21262d;
+    }
+    tbody tr { border-bottom: 1px solid #21262d; }
+    tbody tr:hover { background: #161b22; }
+    tbody td { padding: 12px 14px; font-size: 0.9rem; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .allowed { color: #3fb950; }
+    .denied { color: #f85149; }
+    .pct { color: #d29922; }
+    .no-data {
+      text-align: center;
+      padding: 48px;
+      color: #484f58;
+      font-size: 1rem;
+    }
+    #error-banner {
+      background: #3d1f1f;
+      border: 1px solid #f85149;
+      color: #f85149;
+      padding: 10px 14px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Rate Limiter Dashboard</h1>
+      <div id="last-updated">Connecting...</div>
+    </div>
+    <div class="live-badge">
+      <span class="live-dot"></span>
+      LIVE
+    </div>
+  </header>
+
+  <div id="error-banner">Failed to fetch stats. Retrying...</div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Client Key</th>
+        <th class="num">Total Requests</th>
+        <th class="num">Allowed</th>
+        <th class="num">Denied</th>
+        <th class="num">Deny Rate</th>
+      </tr>
+    </thead>
+    <tbody id="stats-body">
+      <tr><td colspan="5" class="no-data">Loading...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    const POLL_INTERVAL_MS = 2000;
+
+    async function fetchStats() {
+      try {
+        const res = await fetch('/stats');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const stats = await res.json();
+        renderStats(stats);
+        document.getElementById('last-updated').textContent =
+          'Last updated: ' + new Date().toLocaleTimeString();
+        document.getElementById('error-banner').style.display = 'none';
+      } catch (e) {
+        document.getElementById('error-banner').style.display = 'block';
+      }
+    }
+
+    function renderStats(stats) {
+      const tbody = document.getElementById('stats-body');
+      if (!stats || stats.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="no-data">No client data yet. Send some requests to see stats.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = stats.map(function(s) {
+        const allowed = s.requests - s.denied;
+        const denyPct = s.requests > 0 ? ((s.denied / s.requests) * 100).toFixed(1) : '0.0';
+        return '<tr>' +
+          '<td>' + escapeHtml(s.client_key) + '</td>' +
+          '<td class="num">' + s.requests.toLocaleString() + '</td>' +
+          '<td class="num allowed">' + allowed.toLocaleString() + '</td>' +
+          '<td class="num denied">' + s.denied.toLocaleString() + '</td>' +
+          '<td class="num pct">' + denyPct + '%</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      var div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    fetchStats();
+    setInterval(fetchStats, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
