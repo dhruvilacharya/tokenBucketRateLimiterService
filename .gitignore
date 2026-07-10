@@ -1,1 +1,11 @@
-#/target
+# Rust build artifacts
+/target/
+
+# Environment variables
+.env
+
+# Compiled Java class files
+*.class
+
+# macOS folder attributes
+.DS_Store#/target
